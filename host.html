@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Пульт голосования TWIX</title>
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>:root{--red:#d03c34;--gold:#c79a50;--bg:#0b0a0a;--card:#1c1918;--line:#3a3431;--dim:#b5aba4}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:#fff;font:17px/1.45 "Golos Text",system-ui,sans-serif}
+h1,h2,.big{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;line-height:1.12;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;touch-action:manipulation}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding:12px 18px;border-bottom:3px solid var(--red);position:sticky;top:0;background:var(--bg);z-index:2}
+header h1{font-size:24px;flex:1 1 90px}
+.g{max-width:1160px;margin:auto;padding:22px 18px 60px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr) 330px;align-items:start}
+@media(max-width:860px){.g{grid-template-columns:minmax(0,1fr)}header #n{order:3}}
+h2{font-size:22px;margin-bottom:12px}label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;min-height:48px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:#0f0d0d;font-size:17px}input::placeholder{color:#8d837d}
+.b{min-height:46px;padding:8px 18px;border-radius:10px;background:var(--line);font-weight:600}.b.on{background:var(--gold);color:#111}.b.red{background:var(--red)}.b.w{background:#fff;color:#111}.b.warn{background:var(--red)}
+.nom{background:var(--card);border-radius:16px;padding:18px;margin-top:16px}.op{display:flex;gap:8px;align-items:center;margin-top:8px}.op em{flex:none;min-width:34px;text-align:center;font-style:normal;font-weight:700;color:var(--gold)}
+.x{flex:none;min-width:46px;min-height:46px;border-radius:10px;background:none;color:var(--dim);font-size:15px}.x.warn{color:#fff;padding:0 10px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.act .x{margin-left:auto}
+aside{display:grid;gap:26px}aside img{width:100%;border-radius:14px;display:block}aside .b{width:100%;margin-top:8px;display:block;text-align:center;text-decoration:none;color:inherit;line-height:30px}aside .b.w{color:#111}.dim{color:var(--dim);margin:8px 0 0;font-size:15px}
+#login{max-width:380px;margin:12vh auto;padding:0 18px;text-align:center}#login button{width:100%;margin-top:12px}#err{color:#ffb3a8;min-height:1.5em}
+</style></head><body>
+<form id="login" hidden><label for="pin" id="pl">ПИН ведущего</label><input id="pin" type="password" autocomplete="current-password"><button class="b red">Войти</button><p id="err" role="alert"></p></form>
+<div id="app" hidden><header><h1>Пульт</h1><span id="n"></span><button class="b" id="open"></button></header>
+<div class="g"><section><label for="title">Название на экране и в телефоне</label><input id="title" maxlength="120" placeholder="Например: Премия года">
+<div id="noms"></div><button class="b" id="add" style="margin-top:16px">Добавить номинацию</button><p class="dim" id="st" role="status"></p></section>
+<aside><div><h2>Большой экран</h2><a class="b w" href="/screen" target="_blank">Открыть экран</a><button class="b" id="vq">Показать QR-код</button><p class="dim">Результаты видны гостям, только когда вы их включили.</p></div>
+<div><h2>QR-код</h2><img src="/qr.svg" alt="QR-код голосования"><button class="b" id="png">Скачать картинкой</button><p class="dim">Код постоянный: один и тот же подойдёт для всех мероприятий.</p></div>
+<div><h2>После мероприятия</h2><button class="b" id="reset">Обнулить голоса</button><button class="b" id="new">Новое голосование</button><p class="dim">После обнуления все смогут проголосовать заново.</p></div></aside></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const L={get(k){try{return localStorage[k]||''}catch{return''}},set(k,v){try{localStorage[k]=v}catch{}}};
+const nid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+let tok='',S,E,dirty=false,saving=false,timer,sent=0;
+async function login(p){const r=await fetch('/api/login',{method:'POST',body:JSON.stringify({pin:p})});const d=await r.json();if(!d.token)throw d.err;tok=d.token;L.set('twixpin',p)}
+async function api(a,b){const f=()=>fetch('/api/host'+(a?'/'+a:''),{method:b?'POST':'GET',headers:{'x-token':tok},body:b&&JSON.stringify(b)});
+  let r=await f();if(r.status===401){try{await login(L.get('twixpin'))}catch(e){if(typeof e==='string')ask();throw e}r=await f()}
+  if(!r.ok)throw 0;let d=await r.json();
+  if(!d.rev&&a!=='restore'){let old;try{old=JSON.parse(L.get('twixback'))}catch{}if(old&&old.rev&&a!=='new')return api('restore',old).then(x=>a?api(a,b):x)}
+  return d}
+function got(d){S=d;L.set('twixback',JSON.stringify(d));$('login').hidden=true;$('app').hidden=false;
+  const k=JSON.stringify([d.title,d.noms]);
+  if(!dirty&&!saving&&(!E||JSON.stringify([E.title,E.noms])!==k)){E=JSON.parse(JSON.stringify({title:d.title,noms:d.noms}));if(!E.noms.length){E.noms=[blank()]}form()}
+  live()}
+const blank=()=>({id:nid(),q:'',opts:[{id:nid(),t:''},{id:nid(),t:''}]});
+const count=n=>{const c={};for(const o of Object.values(S.votes[n]||{}))c[o]=(c[o]||0)+1;return c};
+function live(){const v=new Set();for(const m of Object.values(S.votes))for(const d in m)v.add(d);$('n').textContent='Проголосовали: '+v.size;
+  $('open').textContent=S.open?'Закрыть голосование':'Открыть голосование';$('open').className='b '+(S.open?'on':'red');$('vq').classList.toggle('on',S.view.mode=='qr');
+  for(const c of $('noms').children){const m=count(c.dataset.i);for(const e of c.querySelectorAll('em'))e.textContent=m[e.dataset.i]||0;for(const b of c.querySelectorAll('[data-m]'))b.classList.toggle('on',S.view.mode==b.dataset.m&&S.view.nom==c.dataset.i)}}
+function sure(b,need,fn){b.onclick=()=>{if(!need()||b.dataset.w){delete b.dataset.w;fn();return}const t=b.textContent;b.dataset.w=1;b.classList.add('warn');b.textContent='Точно? Нажмите ещё раз';setTimeout(()=>{delete b.dataset.w;b.classList.remove('warn');b.textContent=t},3000)}}
+function form(focus){if(document.activeElement!==$('title'))$('title').value=E.title;const w=$('noms');w.replaceChildren();
+  E.noms.forEach((n,i)=>{const c=el('div','nom');c.dataset.i=n.id;
+    const l=el('label','',E.noms.length>1?'Номинация '+(i+1):'Вопрос или номинация'),q=el('input');q.id='q'+n.id;l.htmlFor=q.id;q.maxLength=140;q.placeholder='Например: Душа компании';q.value=n.q;q.oninput=()=>{n.q=q.value;edit()};c.append(l,q);
+    const h=el('label','','Имена или варианты');h.style.marginTop='16px';c.append(h);
+    n.opts.forEach((o,j)=>{const r=el('div','op'),t=el('input'),e=el('em','',0),x=el('button','x','Убрать');e.dataset.i=o.id;e.title='Голосов';t.id='o'+o.id;t.maxLength=80;t.value=o.t;t.placeholder='Вариант '+(j+1);t.setAttribute('aria-label','Вариант '+(j+1));
+      t.oninput=()=>{o.t=t.value;edit()};
+      t.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();const z=n.opts[j+1];if(z&&!z.t){$('o'+z.id).focus();return}const y={id:nid(),t:''};n.opts.splice(j+1,0,y);edit();form('o'+y.id)}};
+      t.onpaste=ev=>{const a=ev.clipboardData.getData('text').split(/\r?\n/).map(s=>s.trim().slice(0,80)).filter(Boolean);if(a.length<2)return;ev.preventDefault();const add=a.map(t=>({id:nid(),t}));if(!o.t.trim()){o.t=add.shift().t}n.opts.splice(j+1,0,...add);n.opts=n.opts.filter(o=>o.t.trim()).slice(0,100);edit();form()};
+      sure(x,()=>count(n.id)[o.id],()=>{n.opts=n.opts.filter(y=>y!==o);edit();form()});r.append(t,e,x);c.append(r)});
+    const a=el('div','act'),p=el('button','b','Добавить вариант');p.onclick=()=>{const y={id:nid(),t:''};n.opts.push(y);edit();form('o'+y.id)};a.append(p);
+    for(const[m,t]of[['results','Результаты на экран'],['winner','Объявить победителя']]){const b=el('button','b',t);b.dataset.m=m;b.onclick=async()=>{await save();act('view',{mode:m,nom:n.id})};a.append(b)}
+    if(E.noms.length>1){const x=el('button','x','Удалить номинацию');sure(x,()=>true,()=>{E.noms=E.noms.filter(y=>y!==n);edit();form()});a.append(x)}
+    c.append(a);w.append(c)});
+  if(focus)$(focus).focus();if(S)live()}
+function edit(){dirty=true;$('st').textContent='Сохраняю…';clearTimeout(timer);timer=setTimeout(save,500)}
+let chain=Promise.resolve();
+function save(){clearTimeout(timer);return chain=chain.then(async()=>{if(!dirty)return;dirty=false;saving=true;try{const d=await api('save',{title:E.title,noms:E.noms});saving=false;if(!dirty)$('st').textContent='Сохранено';got(d)}catch{saving=false;dirty=true;$('st').textContent='Нет связи, сохраню, как только появится';timer=setTimeout(save,3000)}})}
+async function act(a,b){sent++;try{got(await api(a,b||{}))}catch{$('st').textContent='Не получилось, проверьте интернет и нажмите ещё раз'}}
+$('title').oninput=()=>{E.title=$('title').value;edit()};$('add').onclick=()=>{const n=blank();E.noms.push(n);edit();form('q'+n.id)};
+$('open').onclick=async()=>{await save();if(!S.open&&!S.noms.some(n=>n.opts.some(o=>o.t.trim()))){$('st').textContent='Сначала впишите хотя бы один вариант';$('st').scrollIntoView({block:'center'});return}act('open',{open:!S.open})};
+$('vq').onclick=()=>act('view',{mode:'qr'});sure($('reset'),()=>true,()=>act('reset'));sure($('new'),()=>true,async()=>{dirty=false;clearTimeout(timer);E=null;L.set('twixback','');await act('new')});
+$('png').onclick=()=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=1480;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(i,0,0,1480,1480);const a=el('a');a.href=c.toDataURL('image/png');a.download='TWIX-golosovanie-QR.png';a.click()};i.src='/qr.svg'};
+async function ask(){$('app').hidden=true;$('login').hidden=false;try{const d=await(await fetch('/api/login')).json();$('pl').textContent=d.fresh?'Придумайте ПИН ведущего (от 4 знаков)':'ПИН ведущего'}catch{}$('pin').focus()}
+$('login').onsubmit=async e=>{e.preventDefault();$('err').textContent='';try{await login($('pin').value);$('pin').value='';got(await api())}catch(x){$('err').textContent={pin:'ПИН не подошёл',short:'Нужно хотя бы 4 знака',wait:'Слишком много попыток, подождите минуту'}[x]||'Нет связи с сервером'}};
+async function poll(){if(!$('app').hidden){const s=sent;try{const d=await api();if(s===sent&&!saving)got(d)}catch{$('n').textContent='Нет связи…'}}setTimeout(poll,2500)}
+(async()=>{if(L.get('twixpin'))try{got(await api())}catch{if($('login').hidden)ask()}else ask();poll()})();
+</script></body></html>

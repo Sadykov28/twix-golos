@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Экран голосования TWIX</title>
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>:root{--red:#d03c34;--gold:#c79a50;--bg:#0b0a0a;--card:#1c1918;--line:#3a3431;--dim:#b5aba4}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:#fff;font:17px/1.45 "Golos Text",system-ui,sans-serif}
+h1,h2,.big{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;line-height:1.12;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;touch-action:manipulation}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style>
+<style>
+body{height:100vh;overflow:hidden;font-size:2.6vh}#s{height:100%}
+.q{display:grid;grid-template-columns:1fr 46vw;height:100%}
+.q>div{display:flex;flex-direction:column;justify-content:space-between;padding:6vh 4vw;border-right:1.2vw solid var(--gold)}
+.q h1{font-size:min(10vh,5.4vw)}.q p{margin:2.5vh 0 0;font-size:3.6vh;color:#e9e2dc;max-width:24em}
+.q aside{background:var(--red);display:grid;place-items:center;align-content:center;gap:3vh}
+.q aside img{width:min(76vh,39vw);border-radius:2vh}.url{font-weight:600;font-size:min(3.4vh,2vw);overflow-wrap:anywhere;padding:0 2vw;text-align:center}
+.cnt{display:flex;align-items:baseline;gap:1.2vw;font-size:3.6vh}.cnt b{font:600 11vh/1 Oswald,sans-serif;color:var(--gold)}
+.r{display:grid;grid-template-columns:1fr auto;height:100%;padding:5vh 4vw;column-gap:4vw}
+.r h1{font-size:min(8vh,4.6vw)}.r main{display:flex;flex-direction:column;gap:3vh;height:90vh}
+#rows{position:relative;flex:1}
+.row{position:absolute;left:0;right:0;transition:top .7s;display:grid;grid-template-columns:1fr auto;align-content:center;column-gap:2vw}
+.row span{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}.row b{font-family:Oswald,sans-serif;font-weight:600;line-height:1.2}
+.row u{grid-column:1/-1;background:#2a2523;border-radius:.6vh;overflow:hidden}.row u i{display:block;height:100%;width:0;background:var(--gold);transition:width .7s}.row.top u i{background:var(--red)}
+.r aside{width:21vw;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}.r aside img.qr{width:100%;border-radius:1vh}.r aside p{margin:1.5vh 0 0}
+.w{height:100%;background:var(--red);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vh 5vw;gap:3vh;position:relative}
+.w .k{font-size:5vh;font-weight:600;margin:0}.w h1{font-size:15vh}.w .n{font-size:4vh;margin:0}.w.wait{background:var(--bg)}.w.wait h1{font-size:9vh;animation:p 1s infinite alternate}@keyframes p{to{opacity:.35}}
+.w .pop{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.2);opacity:0}}
+canvas{position:fixed;inset:0;pointer-events:none}#off{position:fixed;left:2vw;bottom:2vh;background:#fff;color:#111;padding:.6vh 1vw;border-radius:1vh;font-size:2.2vh}
+#fs{position:fixed;right:1vw;top:1vw;background:#000a;padding:10px 16px;border-radius:10px;font-size:16px;opacity:0}body:hover #fs{opacity:1}body.idle #fs{opacity:0}body.idle{cursor:none}
+</style></head><body><div id="s"></div><canvas id="c"></canvas><button id="fs">На весь экран</button><div id="off" hidden>Нет связи с сервером</div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const img=(s,c,a)=>{const i=el('img',c);i.src=s;i.alt=a||'';return i};
+const pl=(n,a,b,c)=>n%10==1&&n%100!=11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c;
+let key='',tm;
+function cnt(n){const d=el('div','cnt');const b=el('b','',n);d.append(b,el('span','',pl(n,'человек проголосовал','человека проголосовали','человек проголосовали')));return d}
+function draw(d){
+  const m=d.view.mode,k=m+d.view.nom+(m=='winner'?JSON.stringify(d.rows):JSON.stringify([d.title,d.open,m=='qr'?d.qs:[d.q,d.rows.map(r=>r.id+r.t).sort()]]));
+  const s=$('s');
+  if(k!==key){const intro=!key.startsWith('winner'+d.view.nom);key=k;clearTimeout(tm);stop();s.replaceChildren();
+    if(m=='qr'){const w=el('div','q'),l=el('div'),t=el('div'),a=el('aside');
+      t.append(el('h1','',d.title||(d.qs.length==1&&d.qs[0])||'Голосование'),el('p','',d.open?'Наведите камеру телефона на код, выберите и нажмите «Проголосовать»':'Отсканируйте код заранее. Голосование скоро откроется'));
+      l.append(el('div'),t,el('div'));a.append(img('/qr.svg','','QR-код голосования'),el('div','url',location.host));w.append(l,a);s.append(w)}
+    else if(m=='results'){const w=el('div','r'),l=el('main'),a=el('aside');const r=el('div');r.id='rows';l.append(el('h1','',d.q||d.title||'Результаты'),r);
+      const t=el('div');if(d.open)t.append(img('/qr.svg','qr','QR-код'),el('p','','Ещё можно проголосовать'));a.append(t,el('div','tot'));w.append(l,a);s.append(w);
+      for(const o of d.rows){const e=el('div','row');e.dataset.i=o.id;const u=el('u');u.append(el('i'));e.append(el('span','',o.t),el('b'),u);r.append(e)}}
+    else{const best=d.rows.length?d.rows[0].n:0,win=best?d.rows.filter(r=>r.n==best):[];
+      const show=()=>{const w=el('div','w');s.replaceChildren(w);
+        if(!best){w.append(el('p','k',d.q),el('h1','','Голосов пока нет'));return}
+        const h=el('h1','pop',win.map(r=>r.t).join(' и '));w.append(el('p','k',(d.q?d.q+': ':'')+(win.length>1?'ничья':'победа')),h,el('p','n',best+' '+pl(best,'голос','голоса','голосов')+(win.length>1?' у каждого':'')+', '+Math.round(best/d.total*100)+'%'));
+        let f=17;h.style.fontSize=f+'vh';while(f>4&&(h.offsetHeight>innerHeight*.42||h.scrollWidth>h.clientWidth))h.style.fontSize=--f+'vh';go()};
+      if(intro&&best){const w=el('div','w wait');w.append(el('p','k',d.q),el('h1','','И побеждает…'));s.append(w);tm=setTimeout(show,3500)}else show()}
+  }
+  if(m=='qr'){s.querySelector('.q>div').lastChild.replaceWith(d.voters?cnt(d.voters):el('div'))}
+  if(m=='results'){const v=d.rows.slice(0,10),H=$('rows').clientHeight,h=Math.min(H/v.length,innerHeight*.17),mx=Math.max(1,v[0]?v[0].n:0);
+    for(const e of $('rows').children){const i=v.findIndex(r=>r.id==e.dataset.i);e.hidden=i<0;if(i<0)continue;const o=v[i];
+      e.style.top=i*h+'px';e.style.height=h+'px';e.style.fontSize=Math.min(h*.4,innerHeight*.05)+'px';e.classList.toggle('top',o.n>0&&o.n==v[0].n);
+      e.children[1].textContent=o.n+(d.total?' · '+Math.round(o.n/d.total*100)+'%':'');const u=e.children[2];u.style.height=h*.26+'px';u.firstChild.style.width=o.n/mx*100+'%'}
+    const t=s.querySelector('.tot');t.replaceChildren(el('div','big',d.total),el('div','',pl(d.total,'голос','голоса','голосов')));t.firstChild.style.cssText='font-size:11vh;color:var(--gold)'}
+}
+let raf=0,P=[];function stop(){cancelAnimationFrame(raf);raf=0;const c=$('c');c.width=c.width}
+function go(){stop();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const c=$('c'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const C=['#fff','#c79a50','#0b0a0a','#f3d9a4'];
+  P=Array.from({length:220},()=>({x:Math.random()*c.width,y:-Math.random()*c.height,v:2+Math.random()*4,w:6+Math.random()*10,a:Math.random()*6,r:(Math.random()-.5)*.2,c:C[Math.random()*4|0]}));const t0=Date.now();
+  (function f(){x.clearRect(0,0,c.width,c.height);const end=Date.now()-t0>9000;let on=0;for(const p of P){p.y+=p.v;p.a+=p.r;if(p.y>c.height+20){if(end)continue;p.y=-20}on=1;x.save();x.translate(p.x+Math.sin(p.a)*12,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.w/4,p.w,p.w/2);x.restore()}if(on)raf=requestAnimationFrame(f)})()}
+let bad=0;async function poll(){try{const r=await fetch('/api/screen');if(!r.ok)throw 0;const d=await r.json();bad=0;draw(d)}catch(e){bad++}$('off').hidden=bad<4;setTimeout(poll,1000)}poll();
+$('fs').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{});let id;const act=()=>{document.body.classList.remove('idle');clearTimeout(id);id=setTimeout(()=>document.body.classList.add('idle'),2500)};onmousemove=act;act();
+addEventListener('resize',()=>{if(!key.startsWith('winner'))key=''});
+navigator.wakeLock?.request('screen').catch(()=>{});
+</script></body></html>
